@@ -100,12 +100,17 @@ class HomeViewModel : ViewModel() {
 
     fun importArchive(raw: String, onDone: suspend (String) -> Unit) {
         viewModelScope.launch {
-            // 存档格式自动区分：kith.aigc/1 进 AIGC 仓储，其余是社会存档
+            // 存档格式自动区分：kith.aigc/1 与 kith.elements/1 进 AIGC 仓储，其余是社会存档
             val head = raw.trimStart().take(400)
             val schema = Regex("\"schema\"\\s*:\\s*\"([^\"]+)\"").find(head)?.groupValues?.get(1)
-            if (schema == com.kith.app.data.store.AigcStore.ARCHIVE_SCHEMA) {
+            if (schema == com.kith.app.data.store.AigcStore.ARCHIVE_SCHEMA ||
+                schema == com.kith.app.data.store.AigcStore.ELEMENTS_SCHEMA) {
                 kithGraph.aigc.importArchive(raw)
-                    .onSuccess { (p, e) -> onDone("已导入 AIGC 存档：$p 块画布 · $e 个元素") }
+                    .onSuccess { (p, e) ->
+                        val label = if (schema == com.kith.app.data.store.AigcStore.ELEMENTS_SCHEMA)
+                            "已导入产物：$e 个元素" else "已导入 AIGC 存档：$p 块画布 · $e 个元素"
+                        onDone(label)
+                    }
                     .onFailure { onDone("导入失败：${it.message}") }
                 return@launch
             }

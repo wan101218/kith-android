@@ -132,9 +132,13 @@ class KithBridge {
     fun importArchive(raw: String): String {
         val head = raw.trimStart().take(400)
         val schema = Regex("\"schema\"\\s*:\\s*\"([^\"]+)\"").find(head)?.groupValues?.get(1).orEmpty()
-        return if (schema == AigcStore.ARCHIVE_SCHEMA) {
+        // kith.aigc/1（整份）与 kith.elements/1（产物级）都进 AIGC 仓储
+        return if (schema == AigcStore.ARCHIVE_SCHEMA || schema == AigcStore.ELEMENTS_SCHEMA) {
             aigc.importArchive(raw).fold(
-                onSuccess = { (p, e) -> reply(true, "AIGC 存档（$p 画布 · $e 元素）", "aigc") },
+                onSuccess = { (p, e) ->
+                    val label = if (schema == AigcStore.ELEMENTS_SCHEMA) "产物（$e 个元素）" else "AIGC 存档（$p 画布 · $e 元素）"
+                    reply(true, label, "aigc")
+                },
                 onFailure = { reply(false, error = it.message ?: "导入失败") },
             )
         } else {
