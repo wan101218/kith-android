@@ -62,6 +62,8 @@ data class SocietyUiState(
     val narratorText: String = "",
     val notice: String = "",
     val toast: String = "",
+    /** 预览态的推进结果：非空 = 已生成未保存，界面显示「保存 / 重新生成」 */
+    val pendingNarration: NarratorOutcome? = null,
     /** 正在编辑的人物草稿；非空即表示人物编辑界面处于打开状态 */
     val characterDraft: Character? = null,
     /** 正在解析导入的人物文件 */
@@ -84,6 +86,9 @@ class SocietyViewModel(private val societyId: String) : ViewModel() {
     /** 这次选模型是为哪个槽位、为哪个人物发起的。 */
     private var pendingTarget: SocietyPickTarget? = null
     private var pendingCharacterId: String? = null
+
+    /** 自动推进只在首次加载尝试一次，避免来回导航反复烧 Token。 */
+    private var autoNarratorTried = false
 
     init {
         reload()
@@ -116,7 +121,18 @@ class SocietyViewModel(private val societyId: String) : ViewModel() {
                 layout = graph.settings.current.graphLayout,
                 nodePositions = positions,
             )
+            maybeAutoNarrate()
         }
+    }
+
+    /** 「进入社会自动推进剧情」：开关开启且旁白已配模型时，进入界面自动跑一次。 */
+    private fun maybeAutoNarrate() {
+        if (autoNarratorTried) return
+        autoNarratorTried = true
+        val b = _state.value.bundle ?: return
+        if (!graph.settings.current.autoNarratorOnEnter) return
+        if (b.society.narratorModel == null) return
+        runNarrator("", false)
     }
 
     /**
@@ -407,14 +423,18 @@ class SocietyViewModel(private val societyId: String) : ViewModel() {
     // ── 旁白 ────────────────────────────────────────────────────────────────
 
     /**
-     * 让旁白推进剧情。这是「旁白 AI 用来帮助剧情走向」的主入口。
+     * 让旁白推进剧情（预览态）。生成不落地：等用户点「保存」才写入，
+     * 「重新生成」直接丢弃当前预览再跑一次。
      */
     fun runNarrator(hint: String, needNewNpc: Boolean) {
         val b = _state.value.bundle ?: return
+        lastNarrHint = hint
+        lastNarrNeedNpc = needNewNpc
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 narratorRunning = true,
                 narratorText = "",
+                pendingNarration = null,
                 notice = "",
             )
             val outcome = graph.narrator.advance(
@@ -423,25 +443,45 @@ class SocietyViewModel(private val societyId: String) : ViewModel() {
                 userHint = hint,
                 needNewNpc = needNewNpc,
             )
-            applyOutcome(outcome)
+            if (!outcome.ok) {
+                graph.store.appendLogs(societyId, outcome.logs)
+                _state.value = _state.value.copy(
+                    narratorRunning = false,
+                    notice = outcome.error,
+                    logs = graph.store.readLogs(societyId, 400),
+                )
+                return@launch
+            }
+            _state.value = _state.value.copy(
+                narratorRunning = false,
+                narratorText = outcome.narrative,
+                pendingNarration = outcome,
+            )
         }
     }
 
-    private suspend fun applyOutcome(outcome: NarratorOutcome) {
-        val b = _state.value.bundle
-        if (b == null) {
-            _state.value = _state.value.copy(narratorRunning = false)
-            return
-        }
-        if (!outcome.ok) {
-            graph.store.appendLogs(societyId, outcome.logs)
+    /** 重新生成：丢弃当前预览，按上一次的指示再跑一次。 */
+    fun regenNarrator() {
+        runNarrator(lastNarrHint, lastNarrNeedNpc)
+    }
+
+    /** 保存预览的推进结果并刷新整页状态。 */
+    fun saveNarrator() {
+        val outcome = _state.value.pendingNarration ?: return
+        viewModelScope.launch {
+            persistOutcome(outcome)
             _state.value = _state.value.copy(
-                narratorRunning = false,
-                notice = outcome.error,
-                logs = graph.store.readLogs(societyId, 400),
+                pendingNarration = null,
+                toast = "已保存这次推进，继续推进会在这一章的基础上往下写",
             )
-            return
         }
+    }
+
+    private var lastNarrHint: String = ""
+    private var lastNarrNeedNpc: Boolean = false
+
+    private suspend fun persistOutcome(outcome: NarratorOutcome) {
+        val b = _state.value.bundle ?: return
 
         if (outcome.newCharacters.isNotEmpty()) {
             graph.store.saveCharacters(societyId, b.characters + outcome.newCharacters)
@@ -469,44 +509,28 @@ class SocietyViewModel(private val societyId: String) : ViewModel() {
         // ── 本地审核（可选，默认关）──
         // 开启时对旁白叙述跑两级检查：最低层次体检 + Qwen3Guard 安全分类。
         // 未通过也保留内容并写日志（绝不静默丢弃），只给用户明确提示。
-        val guardNotice = if (graph.settings.current.guardEnabled) {
+        if (graph.settings.current.guardEnabled) {
             when (val v = graph.guard.check(outcome.narrative)) {
-                is com.kith.app.ai.guard.GuardVerdict.Unsafe -> {
-                    graph.store.appendLogs(
-                        societyId,
-                        listOf(
-                            LogEntry(
-                                id = Ids.new("log"),
-                                ts = System.currentTimeMillis(),
-                                kind = com.kith.app.domain.LogKind.SYSTEM,
-                                actor = "审核",
-                                title = "旁白内容未通过本地审核",
-                                detail = "类别：${v.categories}\n原文已保留在旁白会话中",
-                            ),
+                is com.kith.app.ai.guard.GuardVerdict.Unsafe -> graph.store.appendLogs(
+                    societyId,
+                    listOf(
+                        LogEntry(
+                            id = Ids.new("log"),
+                            ts = System.currentTimeMillis(),
+                            kind = com.kith.app.domain.LogKind.SYSTEM,
+                            actor = "审核",
+                            title = "旁白内容未通过本地审核",
+                            detail = "类别：${v.categories}\n原文已保留在旁白会话中",
                         ),
-                    )
-                    "⚠️ 旁白内容未通过本地审核（${v.categories}）"
-                }
-                is com.kith.app.ai.guard.GuardVerdict.Error ->
-                    "本地审核未完成：${v.message}"
-                com.kith.app.ai.guard.GuardVerdict.Ok -> null
+                    ),
+                )
+                else -> Unit
             }
-        } else null
+        }
 
-        val fresh = graph.store.load(societyId)
         _state.value = _state.value.copy(
-            bundle = fresh,
-            narratorRunning = false,
-            narratorText = outcome.narrative,
+            bundle = graph.store.load(societyId),
             logs = graph.store.readLogs(societyId, 400),
-            toast = buildString {
-                append("剧情已推进")
-                if (outcome.newCharacters.isNotEmpty()) {
-                    append("，引入 ${outcome.newCharacters.size} 位新人物")
-                }
-                if (outcome.costUsd > 0) append("，花费 ${Money.cny(outcome.costUsd)}")
-                if (guardNotice != null) append("。$guardNotice")
-            },
         )
     }
 

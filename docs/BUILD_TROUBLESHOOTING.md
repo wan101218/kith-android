@@ -224,3 +224,31 @@ ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
 
 守护进程日志是**最有价值的证据来源**（`~/.gradle/daemon/<version>/*.out.log`）：
 里面有构建次数、运行时长、堆/非堆占用、内存看门狗记录、以及完整的环境变量快照。
+
+---
+
+## 六、命令行构建卡在「Downloading gradle-9.2.1-bin.zip」不动
+
+### 症状
+
+`./gradlew` 长时间无任何输出（`-q` 或管道缓冲下更隐蔽），java 进程只有 ~90MB；
+`GRADLE_USER_HOME/wrapper/dists` 下没有任何新写入。最终挂在：
+
+```
+Downloading https://services.gradle.org/distributions/gradle-9.2.1-bin.zip
+```
+
+### 根因
+
+wrapper 的发行版缓存目录按 **distributionUrl 的哈希** 索引。distributionUrl 在官方源和
+镜像之间来回切换时，每次切换都会导致缓存 miss，重新走官方源全量下载（本机对
+services.gradle.org 实测仅 ~290KB/s，130MB 约需 40 分钟）。
+
+### 处置
+
+构建前临时把 `gradle/wrapper/gradle-wrapper.properties` 的 distributionUrl 切到腾讯镜像
+（`https://mirrors.cloud.tencent.com/gradle/gradle-9.2.1-bin.zip`，实测 <1 分钟拉完），
+构建完还原。已下载过的镜像哈希目录会一直留在 GRADLE_USER_HOME 里，之后同 URL 秒命中。
+
+证据链：替换 URL 后同一 GRADLE_USER_HOME 下 `:app:compileDebugKotlin` 1m20s 完成；
+官方源 URL 下 11–16 分钟零输出、无任何缓存目录写入。

@@ -49,6 +49,12 @@ object Routes {
     /** 资源库：表情包库 / 审核模型文件等「需要添加的库」的统一管理页 */
     const val LIBRARY = "library"
 
+    /** AIGC 梳理模式：与社会模式同级的独立页面，独立存档（kith.aigc/1） */
+    const val AIGC = "aigc"
+
+    /** 应用内同步桥：WebView 打开电脑端 /sync，下载即导入 */
+    const val SYNC = "sync"
+
     const val SOCIETY = "society/{societyId}"
     fun society(id: String) = "society/$id"
 
@@ -127,7 +133,17 @@ fun KithNavHost() {
                 HomeScreen(
                     onCreate = { nav.navigate(Routes.CREATE) },
                     onOpen = { nav.navigate(Routes.society(it)) },
+                    onOpenAigc = { nav.navigate(Routes.AIGC) },
+                    onOpenSync = { nav.navigate(Routes.SYNC) },
                 )
+            }
+
+            composable(Routes.AIGC) {
+                com.kith.app.ui.aigc.AigcScreen(onBack = { nav.popBackStack() })
+            }
+
+            composable(Routes.SYNC) {
+                com.kith.app.ui.sync.SyncScreen(onBack = { nav.popBackStack() })
             }
 
             composable(Routes.CREATE) {

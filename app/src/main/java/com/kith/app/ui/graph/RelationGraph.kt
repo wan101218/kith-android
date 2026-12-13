@@ -882,16 +882,29 @@ fun RelationGraph(
             // 长按头像拖到上方画布里松手，即可把 TA 钉进画布（双击画布里的
             // 这类头像可放回网格）。
             val gridChars = layoutResult.isolated.filterNot { positions.containsKey(it.id) }
+            var gridCollapsed by remember { mutableStateOf(false) }
             if (gridChars.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(
-                        text = "未连线人物 · ${gridChars.size}（长按头像可拖到图上）",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "未连线人物 · ${gridChars.size}（长按头像可拖到图上）",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (gridCollapsed) "▸ 展开" else "▾ 收起",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable { gridCollapsed = !gridCollapsed }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
-                    gridChars.chunked(5).forEach { rowItems ->
+                    if (!gridCollapsed) gridChars.chunked(5).forEach { rowItems ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             verticalAlignment = Alignment.Top,

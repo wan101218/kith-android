@@ -15,8 +15,8 @@ android {
         applicationId = "com.kith.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 260917
-        versionName = "1.2026.906.917"
+        versionCode = 261212
+        versionName = "1.2026.906.1212"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }

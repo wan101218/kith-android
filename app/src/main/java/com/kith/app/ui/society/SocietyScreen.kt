@@ -348,7 +348,10 @@ fun SocietyScreen(
             running = state.narratorRunning,
             lastNarrative = state.narratorText,
             notice = state.notice,
+            pending = state.pendingNarration,
             onRun = { hint, needNpc -> vm.runNarrator(hint, needNpc) },
+            onSave = { vm.saveNarrator() },
+            onRegen = { vm.regenNarrator() },
             onDismiss = { narratorOpen = false },
         )
     }
@@ -951,7 +954,10 @@ private fun NarratorSheet(
     running: Boolean,
     lastNarrative: String,
     notice: String,
+    pending: com.kith.app.ai.engine.NarratorOutcome?,
     onRun: (String, Boolean) -> Unit,
+    onSave: () -> Unit,
+    onRegen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -1073,25 +1079,56 @@ private fun NarratorSheet(
             }
 
             Spacer(Modifier.height(18.dp))
-            Button(
-                onClick = { onRun(hint, needNpc) },
-                enabled = !running,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-            ) {
-                if (running) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
+            if (pending != null && !running) {
+                // 预览态：生成还没落地 —— 保存（实心）落地，重新生成（空心）换一版
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = onSave,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                    ) {
+                        Text("保存这次推进")
+                    }
+                    OutlinedButton(
+                        onClick = onRegen,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                    ) {
+                        Text("重新生成")
+                    }
+                }
+                if (pending.newCharacters.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "保存后将引入 ${pending.newCharacters.size} 位新人物：" +
+                            pending.newCharacters.joinToString("、") { it.name },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text("旁白正在构思…")
-                } else {
-                    KithIcon(KithIcons.Spark, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimary)
-                    Spacer(Modifier.width(8.dp))
-                    Text("让旁白推进一段")
+                }
+            } else {
+                Button(
+                    onClick = { onRun(hint, needNpc) },
+                    enabled = !running,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                ) {
+                    if (running) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("旁白正在构思…")
+                    } else {
+                        KithIcon(KithIcons.Spark, size = 18.dp, tint = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(8.dp))
+                        Text("让旁白推进一段")
+                    }
                 }
             }
         }

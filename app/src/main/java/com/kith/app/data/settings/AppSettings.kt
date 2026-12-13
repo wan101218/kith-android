@@ -86,6 +86,9 @@ data class SettingsSnapshot(
     /** 每次进入社会是否自动让旁白检查剧情推进 */
     val autoNarratorOnEnter: Boolean = false,
 
+    /** 同步桥记住的电脑局域网地址（/sync 页） */
+    val desktopSyncUrl: String = "",
+
     // ── 本地内容审核（Qwen3Guard 0.6B）────────────────────────────────────
     /** 默认关闭；开启需要用户在弹窗里确认内存代价 */
     val guardEnabled: Boolean = false,
@@ -199,6 +202,7 @@ class AppSettings(context: Context) {
             catalogRefreshedAt = o.l("catalogRefreshedAt"),
             usdToCnyRate = o.d("usdToCnyRate", base.usdToCnyRate),
             autoNarratorOnEnter = o.b("autoNarratorOnEnter"),
+            desktopSyncUrl = o.s("desktopSyncUrl"),
             guardEnabled = o.b("guardEnabled"),
             guardUnderSpecNoticeShown = o.b("guardUnderSpecNoticeShown"),
         )
@@ -222,6 +226,7 @@ class AppSettings(context: Context) {
             "catalogRefreshedAt" to s.catalogRefreshedAt,
             "usdToCnyRate" to s.usdToCnyRate,
             "autoNarratorOnEnter" to s.autoNarratorOnEnter,
+            "desktopSyncUrl" to s.desktopSyncUrl,
             "guardEnabled" to s.guardEnabled,
             "guardUnderSpecNoticeShown" to s.guardUnderSpecNoticeShown,
         )
@@ -317,6 +322,8 @@ class AppSettings(context: Context) {
         update { it.copy(usdToCnyRate = if (rate.isFinite() && rate > 0) rate else it.usdToCnyRate) }
 
     fun setAutoNarratorOnEnter(enabled: Boolean) = update { it.copy(autoNarratorOnEnter = enabled) }
+
+    fun setDesktopSyncUrl(url: String) = update { it.copy(desktopSyncUrl = url.trim()) }
 
     // ── 本地内容审核 ────────────────────────────────────────────────────────
 

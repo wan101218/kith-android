@@ -26,6 +26,8 @@ class AppGraph(context: Context) {
     val settings: AppSettings = AppSettings(context)
     val catalog: ModelCatalog = ModelCatalog(context)
     val store: SocietyStore = SocietyStore(context)
+    /** AIGC 梳理模式的独立仓储：与社会存档物理隔离，存档格式也不同（kith.aigc/1）。 */
+    val aigc: com.kith.app.data.store.AigcStore = com.kith.app.data.store.AigcStore(context)
     val stickers: StickerLibrary = StickerLibrary()
 
     /** 「选模型」页面的请求/结果总线，跨导航回传选择结果。 */

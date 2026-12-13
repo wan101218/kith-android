@@ -574,7 +574,13 @@ class SocietyStore(private val context: Context) {
             root.optJSONObject("chats")?.let { chats ->
                 val chatDir = File(dir, "chats").apply { mkdirs() }
                 chats.keys().forEach { oldCharId ->
-                    val newCharId = idMap[oldCharId] ?: return@forEach
+                    // 旁白会话（__narrator__）不参与人物 id 重映射，原样保留；
+                    // 其余会话键接不上人物就丢弃
+                    val newCharId = if (oldCharId == NARRATOR_THREAD_ID) {
+                        oldCharId
+                    } else {
+                        idMap[oldCharId] ?: return@forEach
+                    }
                     val msgs = chats.arr(oldCharId).toMessageList().map { m ->
                         m.copy(id = Ids.new("msg"), charId = m.charId?.let { idMap[it] ?: it })
                     }
@@ -650,5 +656,8 @@ class SocietyStore(private val context: Context) {
 
     companion object {
         const val ARCHIVE_SCHEMA = "kith.society/1"
+
+        /** 旁白叙述会话的固定 id，与 SocietyViewModel.NARRATOR_THREAD 同值。 */
+        const val NARRATOR_THREAD_ID = "__narrator__"
     }
 }

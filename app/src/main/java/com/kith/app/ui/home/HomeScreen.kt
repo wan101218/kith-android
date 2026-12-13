@@ -100,6 +100,15 @@ class HomeViewModel : ViewModel() {
 
     fun importArchive(raw: String, onDone: suspend (String) -> Unit) {
         viewModelScope.launch {
+            // 存档格式自动区分：kith.aigc/1 进 AIGC 仓储，其余是社会存档
+            val head = raw.trimStart().take(400)
+            val schema = Regex("\"schema\"\\s*:\\s*\"([^\"]+)\"").find(head)?.groupValues?.get(1)
+            if (schema == com.kith.app.data.store.AigcStore.ARCHIVE_SCHEMA) {
+                kithGraph.aigc.importArchive(raw)
+                    .onSuccess { (p, e) -> onDone("已导入 AIGC 存档：$p 块画布 · $e 个元素") }
+                    .onFailure { onDone("导入失败：${it.message}") }
+                return@launch
+            }
             store.importArchive(raw)
                 .onSuccess {
                     refresh()
@@ -122,6 +131,8 @@ class HomeViewModel : ViewModel() {
 fun HomeScreen(
     onCreate: () -> Unit,
     onOpen: (String) -> Unit,
+    onOpenAigc: () -> Unit = {},
+    onOpenSync: () -> Unit = {},
     vm: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel() } }),
 ) {
     val context = LocalContext.current
@@ -200,6 +211,12 @@ fun HomeScreen(
                     StatItem("条关系", state.societies.sumOf { it.relationCount }.toString()),
                 ),
                 actions = {
+                    IconButton(onClick = onOpenAigc) {
+                        KithIcon(KithIcons.Spark, contentDescription = "AIGC 梳理", size = 21.dp)
+                    }
+                    IconButton(onClick = onOpenSync) {
+                        KithIcon(KithIcons.Transfer, contentDescription = "同步桥", size = 21.dp)
+                    }
                     IconButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) {
                         KithIcon(KithIcons.Import, contentDescription = "导入社会", size = 21.dp)
                     }
