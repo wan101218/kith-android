@@ -134,7 +134,7 @@ class AigcViewModel : ViewModel() {
 }
 
 @Composable
-fun AigcScreen(onBack: () -> Unit) {
+fun AigcScreen(onBack: () -> Unit, onOpenCanvas: (String) -> Unit = {}) {
     val context = LocalContext.current
     val vm: AigcViewModel = viewModel(factory = viewModelFactory { initializer { AigcViewModel() } })
     val state by vm.state.collectAsStateWithLifecycle()
@@ -223,7 +223,7 @@ fun AigcScreen(onBack: () -> Unit) {
                         }
                         items(state.projects.size, key = { state.projects[it].id }) { i ->
                             val p = state.projects[i]
-                            KithCard(onClick = { }) {
+                            KithCard(onClick = { onOpenCanvas(p.id) }) {
                                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         Modifier.size(44.dp).clip(RoundedCornerShape(11.dp))

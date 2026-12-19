@@ -47,6 +47,7 @@ com.kith.app
 │   └── Templates.kt            BL/GL/BG/BZ 剧情模板、标签模板、题材建议
 ├── data/
 │   ├── store/SocietyStore.kt   ★ 按社会隔离的文件存储 + 导入导出
+│   ├── store/AigcStore.kt      ★ AIGC 梳理模式仓储（与社会存档物理隔离）
 │   ├── catalog/
 │   │   ├── ModelCatalog.kt     内置快照 / 在线刷新 / 价格估算 / 档位挑选
 │   │   ├── VendorRegistry.kt   厂商品牌色、徽记、默认 baseUrl、别名归一化
@@ -75,6 +76,9 @@ com.kith.app
     ├── character/              人物编辑器
     ├── chat/                   会话 + 协议渲染
     ├── log/                    日志
+    ├── aigc/                   ★ AIGC 梳理模式
+    │   ├── AigcScreen.kt         项目列表 + 元素库 + 同步桥入口
+    │   └── AigcCanvasScreen.kt   无限画布（节点 / 连线 / 缩放拖拽）
     └── settings/               设置 + 模型选择器 + 接入点编辑
 ```
 
@@ -213,9 +217,41 @@ while (!source.exhausted()) {
 | 视觉桥接 / 玩法 / 界面偏好 | SharedPreferences | 跨社会共享 |
 | 模型目录刷新缓存 | `filesDir/catalog/model_catalog.json` | 全局，覆盖 assets |
 | 世界观 / 人物 / 关系 / 剧情 / 会话 / 日志 / 表情包 | 文件 | **每个社会独立** |
+| AIGC 画布项目 / 元素 / 媒体 | 文件 | `filesDir/aigc/`（独立于社会） |
 
 `AppSettings` 与 `ModelCatalog` 通过 `StateFlow` 暴露，UI 用
 `collectAsStateWithLifecycle()` 订阅；社会数据由各 ViewModel 持有并显式 `reload()`。
+
+---
+
+## AIGC 梳理模式
+
+与社会模式并行的第二形态：以无限画布为单位组织生图 / 生视频 / 文本素材，
+围绕「项目 → 节点 → 连线」做创作梳理。
+
+### 存储（与社会存档物理隔离）
+
+```
+filesDir/aigc/
+  projects/{projectId}.json    画布项目（nodes + links 原样 JSON）
+  elements/{elementId}.json    元素库（图片 / 视频 / 文本 / 人物）
+  media/                       元素引用的媒体文件
+```
+
+存档格式 `kith.aigc/1`（`*.kith-aigc.json`）与社会存档 `kith.society/1`
+刻意区分：导入时按顶层 schema 分流，格式不符直接报错，不会互相误吃。
+
+### 画布渲染
+
+`AigcCanvasScreen` 与社会关系图同一思路分两层，但独立实现：
+节点是 Compose 组件（选中 / 拖拽 / 详情浮窗），连线与缩放平移在底层
+`Canvas` 里——`awaitEachGesture` 同时处理 pan / zoom / tap，
+命中测试先把触点做 inverse transform 再找最近线段。
+
+### 与桌面端互通
+
+画布项目走与社会存档同一套同步桥（WebView 加载桌面端 sync 页）导入导出，
+但按 schema 分流进 `AigcStore`，两侧格式互不污染。
 
 ---
 

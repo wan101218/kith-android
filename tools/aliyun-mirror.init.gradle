@@ -1,0 +1,12 @@
+// 网络受限时的依赖镜像：把依赖仓库换成阿里云（google/central 镜像）。
+// 用法：gradlew assembleDebug --init-script tools/aliyun-mirror.init.gradle
+// dl.google.com 在部分网络环境下握手失败，阿里云镜像国内直连可达且内容一致。
+gradle.settingsEvaluated { s ->
+    s.dependencyResolutionManagement.repositories.clear()
+    s.dependencyResolutionManagement.repositories {
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/public' }
+        google()
+        mavenCentral()
+    }
+}

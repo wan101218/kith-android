@@ -49,6 +49,12 @@ class AigcStore(private val context: Context) {
         tmp.renameTo(f)
     }
 
+    fun loadProject(id: String): JSONObject? {
+        val f = File(projectsDir, "$id.json")
+        if (!f.exists()) return null
+        return runCatching { JSONObject(f.readText()) }.getOrNull()
+    }
+
     fun deleteProject(id: String) = File(projectsDir, "$id.json").delete()
 
     // ── 元素库 ───────────────────────────────────────────────────────────────

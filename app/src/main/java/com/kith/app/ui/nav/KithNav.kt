@@ -52,6 +52,10 @@ object Routes {
     /** AIGC 梳理模式：与社会模式同级的独立页面，独立存档（kith.aigc/1） */
     const val AIGC = "aigc"
 
+    /** AIGC 画布：节点编辑 / 连线，数据与桌面端同一份画布文档 */
+    const val AIGC_CANVAS = "aigc_canvas/{projectId}"
+    fun aigcCanvas(projectId: String) = "aigc_canvas/$projectId"
+
     /** 应用内同步桥：WebView 打开电脑端 /sync，下载即导入 */
     const val SYNC = "sync"
 
@@ -139,7 +143,15 @@ fun KithNavHost() {
             }
 
             composable(Routes.AIGC) {
-                com.kith.app.ui.aigc.AigcScreen(onBack = { nav.popBackStack() })
+                com.kith.app.ui.aigc.AigcScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenCanvas = { nav.navigate(Routes.aigcCanvas(it)) },
+                )
+            }
+
+            composable(Routes.AIGC_CANVAS) { entry ->
+                val pid = entry.arguments?.getString("projectId").orEmpty()
+                com.kith.app.ui.aigc.AigcCanvasScreen(projectId = pid, onBack = { nav.popBackStack() })
             }
 
             composable(Routes.SYNC) {
